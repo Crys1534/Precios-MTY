@@ -14,6 +14,7 @@
   // ---------- Lista ----------
   let query = '';
   let sort = lsGet('priceSort', 'recent');
+  let viewMode = lsGet('priceView', 'list') === 'grid' ? 'grid' : 'list';   // lista o cuadrícula
   let listBox, countEl, bannerBox, chipsBox, input;
   let renderToken = 0;
 
@@ -39,6 +40,16 @@
         el('div', { class: 'price', text: money(last.price) }),
         trendNode(s.trend),
         s.spark ? PT.chart.spark(s.spark) : null));
+  }
+
+  // Tarjeta de la vista de cuadrícula: foto cuadrada, nombre, último precio y si subió o bajó
+  function productCard(p) {
+    const s = calc.summarize(p);
+    const tr = trendNode(s.trend);
+    return el('button', { class: 'gcard', type: 'button', dataset: { id: p.id } },
+      el('span', { class: 'gpic' }, PT.img.node(p.image, p.name, 'gimg'), tr ? el('span', { class: 'gbadge' }, tr) : null),
+      el('span', { class: 'gname', text: p.name }),
+      el('span', { class: 'gprice', text: money(s.latest.price) }));
   }
 
   function backupBanner() {
@@ -87,17 +98,20 @@
       return;
     }
     // Con listas largas se dibuja en tandas, para que la pantalla aparezca de inmediato
-    const list = el('div', { class: 'list' });
+    const grid = viewMode === 'grid';
+    const list = el('div', { class: grid ? 'grid' : 'list' });
     listBox.append(list);
     const mine = ++renderToken;
     const v = ui.viewEl();
+    const make = grid ? productCard : productRow;
     let i = 0;
-    let quota = Math.max(40, Math.ceil(((v ? v.scrollTop + v.clientHeight * 2 : 0)) / 86));
+    const reach = v ? v.scrollTop + v.clientHeight * 2 : 0;       // lo que se alcanza a ver, más una pantalla extra
+    let quota = grid ? Math.max(60, Math.ceil(reach / 175) * 3) : Math.max(40, Math.ceil(reach / 86));
     const step = () => {
       if (mine !== renderToken) return;
       const end = Math.min(found.length, i + quota);
       const frag = document.createDocumentFragment();
-      for (; i < end; i++) frag.append(productRow(found[i]));
+      for (; i < end; i++) frag.append(make(found[i]));
       list.append(frag);
       quota = 60;
       if (i < found.length) requestAnimationFrame(step);
@@ -125,9 +139,17 @@
         chipsBox.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === ev.currentTarget)));
         refreshList();
       } });
-      chipsBox = el('div', { class: 'chips' }, el('span', { class: 'count', text: 'Ordenar por' }), mk('recent', 'Recientes'), mk('az', 'A–Z'));
+      const mkView = (id, ic, label) => el('button', { class: 'seg', type: 'button', 'aria-pressed': String(viewMode === id), 'aria-label': label, title: label, dataset: { view: id }, onclick: () => {
+        if (viewMode === id) return;
+        viewMode = id; lsSet('priceView', id);
+        viewBox.querySelectorAll('.seg').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === id)));
+        refreshList();
+      } }, icon(ic));
+      const viewBox = el('div', { class: 'seg-group', role: 'group', 'aria-label': 'Tipo de vista' },
+        mkView('list', 'list', 'Ver como lista'), mkView('grid', 'table-cells-large', 'Ver como cuadrícula'));
+      chipsBox = el('div', { class: 'chips', role: 'group', 'aria-label': 'Ordenar por' }, mk('recent', 'Recientes'), mk('az', 'A–Z'), viewBox);
       listBox.addEventListener('click', (ev) => {
-        const b = ev.target.closest('.prod');
+        const b = ev.target.closest('.prod, .gcard');
         if (b) ui.detail.open(b.dataset.id);
       });
       view.append(el('div', { class: 'wrap' }, bannerBox, chipsBox, listBox));

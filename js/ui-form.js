@@ -51,7 +51,7 @@
       f.qty.value = base ? String(base.qty) : '1';
       f.unit = el('select', { id: id('u') }, Object.keys(UNITS).map((k) => el('option', { value: k, text: UNITS[k].name })));
       f.unit.value = base ? safeUnit(base.unit) : 'pza';
-      f.addr = el('input', { id: id('a'), type: 'text', autocomplete: 'off', placeholder: 'Calle, número, colonia…', maxlength: 200 });
+      f.addr = el('input', { id: id('a'), type: 'text', autocomplete: 'off', placeholder: 'Calle o colonia', maxlength: 200 });
       f.addr.value = base ? base.addr || '' : '';
       f.date = el('input', { id: id('d'), type: 'date', max: dayText(new Date()) });
       f.date.value = dayText(e ? new Date(e.date) : new Date());
@@ -69,21 +69,27 @@
       if (field) { field.focus(); field.closest('.field').classList.add('bad'); }
     };
 
-    // Vista de la foto: una entrada abre la cámara y otra la galería (en Android una sola no ofrece las dos cosas)
-    const photoBox = el('div', { class: 'photo-row' });
+    // Foto: al tocar la vista previa se abre la cámara (no hay botón aparte ni galería)
     const camInput = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
-    const galInput = el('input', { type: 'file', accept: 'image/*', hidden: true });
+    const photoBox = el('div', { class: 'photo-box' });
+    const photoBtn = el('button', { class: 'photo-btn', type: 'button', onclick: () => camInput.click() });
+    const photoDel = el('button', { class: 'photo-del', type: 'button', text: 'Quitar foto', onclick: () => {
+      photo.pending = null; photo.removed = true;
+      if (photo.url) URL.revokeObjectURL(photo.url);
+      photo.url = null; drawPhoto();
+    } });
+    photoBox.append(photoBtn, camInput);
     function drawPhoto() {
-      clear(photoBox);
+      clear(photoBtn);
+      const has = !!photo.url || (!photo.removed && p && p.image);
       let node;
       if (photo.url) node = el('img', { class: 'pic pv', src: photo.url, alt: '' });
-      else if (!photo.removed && p && p.image) node = PT.img.node(p.image, p.name, 'pv');
-      else node = el('span', { class: 'tile pv', 'aria-hidden': 'true' }, icon('camera'));
-      const has = !!photo.url || (!photo.removed && p && p.image);
-      photoBox.append(node, el('div', { class: 'btns' },
-        el('button', { class: 'btn ghost', type: 'button', onclick: () => camInput.click() }, icon('camera'), has ? 'Tomar otra foto' : 'Tomar foto'),
-        el('button', { class: 'btn ghost', type: 'button', onclick: () => galInput.click() }, icon('image'), 'Elegir de la galería'),
-        has ? el('button', { class: 'btn ghost', type: 'button', onclick: () => { photo.pending = null; photo.removed = true; if (photo.url) URL.revokeObjectURL(photo.url); photo.url = null; drawPhoto(); } }, 'Quitar foto') : null));
+      else if (has) node = PT.img.node(p.image, p.name, 'pv');
+      else node = el('span', { class: 'tile pv empty-pic', 'aria-hidden': 'true' }, icon('camera'), el('span', { class: 'cap', text: 'Foto' }));
+      photoBtn.append(node);
+      if (has) photoBtn.append(el('span', { class: 'cam-badge', 'aria-hidden': 'true' }, icon('camera')));
+      photoBtn.setAttribute('aria-label', has ? 'Cambiar la foto del producto' : 'Tomar una foto del producto');
+      photoDel.hidden = !has;
     }
     const onPicked = async (input) => {
       const file = input.files && input.files[0];
@@ -97,7 +103,6 @@
       } catch (ex) { showErr('No pude leer esa imagen. Prueba con otra foto.'); }
     };
     camInput.addEventListener('change', () => onPicked(camInput));
-    galInput.addEventListener('change', () => onPicked(galInput));
 
     // "Equivale a..." en vivo
     const calcBox = el('div', { class: 'calc', hidden: true });
@@ -121,27 +126,24 @@
     }
 
     const form = el('form', { id: fid, novalidate: true, autocomplete: 'off' });
-    if (p && mode !== 'new') {
+    if (p && (mode === 'price' || mode === 'entry')) {
       form.append(el('div', { class: 'photo-row', style: { marginBottom: '16px' } },
         PT.img.node(p.image, p.name, 'sq'), el('div', null, el('div', { style: { fontWeight: 700 }, text: p.name }),
-          el('div', { class: 'fine', text: mode === 'entry' ? 'Corrige este registro' : mode === 'price' ? 'Nuevo precio' : '' }))));
+          el('div', { class: 'fine', text: mode === 'entry' ? 'Corrige este registro' : 'Nuevo precio' }))));
     }
-    if (hasName && mode === 'new') {
-      const dl = el('datalist', { id: id('nl') });
-      state().products.forEach((x) => dl.append(el('option', { value: x.name })));
-      f.name.setAttribute('list', id('nl'));
-      form.append(mkField('Producto', f.name, null, id('n')), dl);
-    } else if (hasName) {
-      form.append(mkField('Nombre del producto', f.name, null, id('n')));
+    if (hasName) {
+      // Foto a la izquierda (toca para abrir la cámara) y el nombre a su derecha
+      drawPhoto();
+      form.append(
+        el('div', { class: 'id-row' }, photoBox, mkField(mode === 'new' ? 'Producto' : 'Nombre del producto', f.name, null, id('n'))),
+        photoDel);
     }
-    if (hasPhoto) { drawPhoto(); form.append(el('div', { class: 'field' }, el('span', { class: 'lbl', text: 'Foto (opcional)' }), photoBox, camInput, galInput)); }
     if (hasPrice) {
       form.append(
-        el('div', { class: 'pair' }, mkField('Precio ($)', f.price, null, id('p')), mkField('Tienda', f.store, null, id('s'))), storeList,
+        el('div', { class: 'pair' }, mkField('Tienda', f.store, null, id('s')), mkField('Sucursal (opcional)', f.addr, null, id('a'))), storeList,
+        el('div', { class: 'pair' }, mkField('Precio ($)', f.price, null, id('p')), mkField('Fecha', f.date, null, id('d'))),
         el('div', { class: 'pair' }, mkField('Cantidad o tamaño', f.qty, null, id('q')), mkField('Unidad', f.unit, null, id('u'))),
-        calcBox,
-        mkField('Sucursal o dirección (opcional)', f.addr, 'Sirve para abrir la ubicación en Maps.', id('a')),
-        mkField('Fecha', f.date, null, id('d')));
+        calcBox);
       ['input', 'change'].forEach((t) => [f.price, f.qty, f.unit].forEach((x) => x.addEventListener(t, liveCalc)));
       liveCalc();
     }
@@ -156,7 +158,7 @@
     const saveText = { new: 'Guardar producto', price: 'Guardar precio', entry: 'Guardar cambios', product: 'Guardar cambios' };
     const handle = ui.openSheet({
       title: titles[mode], closeIcon: 'xmark', foot: true,
-      focus: mode === 'price' ? '#' + id('p') : mode === 'new' ? '#' + id('n') : null,
+      focus: mode === 'price' ? '#' + id('p') : null,
       onClose: () => { if (photo.url) URL.revokeObjectURL(photo.url); },
       build: (h) => {
         h.body.append(form);

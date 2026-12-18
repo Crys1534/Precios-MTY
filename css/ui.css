@@ -20,6 +20,11 @@
   color: var(--text); font-size: 14px; font-weight: 600;
 }
 .chip[aria-pressed="true"] { background: var(--soft); border-color: var(--link); color: var(--link); }
+/* Lista / cuadrícula */
+.seg-group { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+.seg { width: 44px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 15px; }
+.seg + .seg { border-left: 1px solid var(--line); }
+.seg[aria-pressed="true"] { background: var(--soft); color: var(--link); }
 
 /* Foto / inicial */
 .pic, .tile { display: block; object-fit: cover; background: var(--soft); }
@@ -46,6 +51,22 @@
 .prod .best { margin-top: 2px; font-size: 12.5px; color: var(--good); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prod .best i { margin-right: 4px; }
 .prod .end { display: grid; justify-items: end; gap: 2px; }
+/* Cuadrícula: de 3 columnas en el teléfono a más en pantallas anchas */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.gcard {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px 6px 8px; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+}
+.gcard:active { background: var(--soft); }
+.gpic { position: relative; display: block; }
+.pic.gimg, .tile.gimg { width: 100%; aspect-ratio: 1; height: auto; border-radius: 10px; }
+.tile.gimg { font-size: 32px; }
+.gbadge { position: absolute; top: 4px; right: 4px; padding: 1px 6px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.gbadge .trend { font-size: 12px; gap: 3px; }
+.gbadge .trend i { font-size: 10px; }
+.gname { padding: 0 2px; font-size: 13px; line-height: 1.25; font-weight: 600; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.gprice { padding: 0 2px; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+
 .price { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
 .trend { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .trend.down { color: var(--good); }
@@ -92,8 +113,16 @@
 .calc .warn { color: var(--bad); font-weight: 600; }
 .calc .warn:not(:first-child) { margin-top: 6px; }
 .photo-row { display: flex; align-items: center; gap: 12px; }
-.photo-row .btns { display: grid; gap: 8px; }
-.pic.pv, .tile.pv { width: 72px; height: 72px; border-radius: 12px; flex: none; font-size: 26px; }
+/* Foto + nombre en una fila; tocar la foto abre la cámara */
+.id-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: end; margin-bottom: 14px; }
+.id-row .field { margin-bottom: 0; }
+.photo-box { position: relative; width: 76px; height: 76px; }
+.photo-btn { position: relative; display: block; width: 76px; height: 76px; padding: 0; border: 0; border-radius: 14px; background: none; }
+.pic.pv, .tile.pv { width: 76px; height: 76px; border-radius: 14px; flex: none; font-size: 26px; }
+.tile.empty-pic { align-content: center; justify-items: center; gap: 2px; border: 2px dashed var(--line-strong); background: var(--soft); font-size: 24px; font-weight: 600; }
+.tile.empty-pic .cap { font-size: 12px; color: var(--muted); }
+.cam-badge { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; box-shadow: 0 0 0 2px var(--card); }
+.photo-del { display: block; margin: -6px 0 14px; padding: 6px 2px; border: 0; background: none; color: var(--bad); font-size: 14px; font-weight: 600; text-decoration: underline; }
 
 /* Detalle del producto */
 .d-price { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
@@ -198,6 +227,3 @@
 
 .boot { display: grid; place-items: center; height: 100%; padding: 24px; text-align: center; color: var(--muted); }
 
-/* Botones de la foto, más compactos */
-.photo-row { align-items: flex-start; }
-.photo-row .btn { min-height: 40px; padding: 0 14px; font-size: 15px; justify-content: flex-start; }
