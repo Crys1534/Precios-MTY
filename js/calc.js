@@ -79,13 +79,13 @@
   // Índice de tiendas con su logo y cuántos productos tienen
   function storeIndex() {
     const idx = new Map();
-    PT.state.stores.forEach((s) => idx.set(s.key, { key: s.key, name: s.name, logo: s.logo || null, products: 0, entries: 0, last: 0 }));
+    PT.state.stores.forEach((s) => idx.set(s.key, { key: s.key, name: s.name, logo: s.logo || null, products: 0, entries: 0, last: 0, branches: Array.isArray(s.branches) ? s.branches.length : 0 }));
     PT.state.products.forEach((p) => {
       const seen = new Set();
       p.entries.forEach((e) => {
         const k = skey(e.store);
         let r = idx.get(k);
-        if (!r) { r = { key: k, name: e.store, logo: null, products: 0, entries: 0, last: 0 }; idx.set(k, r); }
+        if (!r) { r = { key: k, name: e.store, logo: null, products: 0, entries: 0, last: 0, branches: 0 }; idx.set(k, r); }
         r.entries++;
         r.last = Math.max(r.last, new Date(e.date).getTime());
         if (!seen.has(k)) { seen.add(k); r.products++; }

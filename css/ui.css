@@ -41,10 +41,24 @@
 .list { display: grid; gap: 10px; }
 @media (min-width: 640px) { .list { grid-template-columns: 1fr 1fr; } }
 .prod {
-  display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left;
-  padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left;
+  padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
 }
 .prod:active { background: var(--soft); }
+.prod:has(.name-btn:focus-visible), .gcard:has(.name-btn:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+.name-btn { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.name-btn:focus-visible { outline: none; }
+.pwrap { position: relative; display: block; width: 56px; height: 56px; }
+/* Botón redondo del carrito, sobre la foto (el área para tocar es más grande que el círculo) */
+.cartbtn {
+  position: absolute; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--line-strong); background: var(--card); color: var(--link); font-size: 13px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .22);
+}
+.cartbtn::before { content: ''; position: absolute; inset: -7px; }
+.cartbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pwrap .cartbtn { right: -9px; bottom: -9px; }
+.gpic .cartbtn { right: 6px; bottom: 6px; width: 34px; height: 34px; font-size: 14px; }
 .prod .mid { min-width: 0; }
 .prod .name { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .prod .meta { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -55,12 +69,12 @@
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .gcard {
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px 6px 8px; text-align: left;
-  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
 }
 .gcard:active { background: var(--soft); }
 .gpic { position: relative; display: block; }
 .pic.gimg, .tile.gimg { width: 100%; aspect-ratio: 1; height: auto; border-radius: 10px; }
-.tile.gimg { font-size: 32px; }
+.tile.gimg { font-size: 32px; padding-bottom: 16px; }
 .gbadge { position: absolute; top: 4px; right: 4px; padding: 1px 6px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
 .gbadge .trend { font-size: 12px; gap: 3px; }
 .gbadge .trend i { font-size: 10px; }
@@ -156,7 +170,7 @@
 .rec .s { grid-column: 1 / -1; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .maprow { display: flex; align-items: center; gap: 12px; padding: 12px; }
 .maprow i { color: var(--link); font-size: 18px; }
-.maprow span { flex: 1; min-width: 0; font-size: 14px; }
+.maprow span, .maprow .loc { flex: 1; min-width: 0; font-size: 14px; }
 .maprow a { color: var(--link); font-weight: 700; text-decoration: none; white-space: nowrap; }
 
 /* Gráfica */
@@ -227,3 +241,47 @@
 
 .boot { display: grid; place-items: center; height: 100%; padding: 24px; text-align: center; color: var(--muted); }
 
+
+/* Encabezado de Productos: carrito */
+.top-tools { display: flex; align-items: center; gap: 6px; }
+.cart-top, .top-btn { position: relative; margin: -4px -8px -4px 0; }
+.badge {
+  position: absolute; top: 3px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center;
+  border-radius: 9px; background: #fff; color: var(--head); font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+}
+
+/* Pantalla del carrito */
+.cart-sum .d-price { margin: 2px 0 4px; }
+.cart-sum .save { display: flex; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.cart-sum .save i { margin-top: 3px; color: var(--good); }
+.sg { margin-top: 16px; }
+.sg-head { display: flex; align-items: center; gap: 12px; padding: 0 2px 8px; }
+.sg-head .who { flex: 1; min-width: 0; }
+.sg-head .who b { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-head .who span { font-size: 13px; color: var(--muted); }
+.sg-head .who a { color: var(--link); font-weight: 700; text-decoration: none; }
+.sg-head .amt { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
+.cl li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; column-gap: 8px; align-items: start; padding: 10px 0 10px 12px; }
+.cl li + li { border-top: 1px solid var(--line); }
+.cl .n { grid-column: 1; grid-row: 1; padding-top: 2px; font-weight: 600; overflow-wrap: anywhere; }
+.cl .pr { grid-column: 2; grid-row: 1; padding-top: 2px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cl .rm { grid-column: 3; grid-row: 1 / span 2; align-self: start; width: 44px; height: 44px; margin-top: -8px; border: 0; background: none; color: var(--muted); font-size: 16px; }
+.cl .rm:active { background: var(--soft); border-radius: 22px; }
+.cl .m { grid-column: 1 / 3; grid-row: 2; font-size: 13px; color: var(--muted); }
+.cl .fl { margin-top: 3px; }
+.cl .fl i { margin-right: 6px; }
+.cl .fl.warn { color: var(--bad); font-weight: 600; }
+
+/* Notas de una sucursal */
+.field textarea {
+  width: 100%; height: auto; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; resize: vertical;
+  background: var(--card); color: var(--text); font-size: 16px; line-height: 1.35;
+}
+.field textarea:focus { outline: 2px solid var(--link); outline-offset: 0; border-color: var(--link); }
+.field.bad textarea, .field.bad input { border-color: var(--bad); }
+.btn { text-decoration: none; }
+
+/* Carrito: tienda con su sucursal y "Cómo llegar" en la misma línea */
+.sg-head .who .sub { display: flex; flex-wrap: wrap; column-gap: 8px; align-items: baseline; font-size: 13px; color: var(--muted); }
+.sg-head .who .sub .t { min-width: 0; overflow-wrap: anywhere; }
+.sg-head .who .sub a { flex: none; }

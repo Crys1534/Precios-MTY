@@ -25,15 +25,29 @@
       icon(t.dir === 'down' ? 'arrow-down' : 'arrow-up'), pct + ' %');
   }
 
+  // Botón del carrito (redondo, sobre la foto). Se actualiza en el lugar, sin redibujar la lista
+  function paintCartBtn(btn, on, name) {
+    clear(btn);
+    btn.append(icon(on ? 'check' : 'cart-plus'));
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-label', (on ? 'Quitar «' : 'Agregar «') + name + (on ? '» del carrito' : '» al carrito'));
+  }
+  function cartBtn(p) {
+    const btn = el('button', { class: 'cartbtn', type: 'button', dataset: { cart: p.id, name: p.name } });
+    paintCartBtn(btn, PT.cart.has(p.id), p.name);
+    return btn;
+  }
+
+  // Toda la fila se puede tocar (abre el detalle); el nombre es el botón para quien navega con teclado o lector de pantalla
   function productRow(p) {
     const s = calc.summarize(p);
     const last = s.latest;
     const best = s.rows.find((r) => r.cheapest);
     const bestElsewhere = best && best.key !== calc.skey(last.store);
-    return el('button', { class: 'prod', type: 'button', dataset: { id: p.id } },
-      PT.img.node(p.image, p.name, 'sq'),
+    return el('div', { class: 'prod', dataset: { id: p.id } },
+      el('span', { class: 'pwrap' }, PT.img.node(p.image, p.name, 'sq'), cartBtn(p)),
       el('div', { class: 'mid' },
-        el('div', { class: 'name', text: p.name }),
+        el('button', { class: 'name-btn', type: 'button' }, el('span', { class: 'name', text: p.name })),
         el('div', { class: 'meta', text: last.store + ' · ' + num(last.qty) + ' ' + last.unit + ' · ' + ago(last.date) }),
         bestElsewhere ? el('div', { class: 'best' }, icon('circle-check'), 'Más barato en ' + best.name) : null),
       el('div', { class: 'end' },
@@ -46,10 +60,29 @@
   function productCard(p) {
     const s = calc.summarize(p);
     const tr = trendNode(s.trend);
-    return el('button', { class: 'gcard', type: 'button', dataset: { id: p.id } },
-      el('span', { class: 'gpic' }, PT.img.node(p.image, p.name, 'gimg'), tr ? el('span', { class: 'gbadge' }, tr) : null),
-      el('span', { class: 'gname', text: p.name }),
+    return el('div', { class: 'gcard', dataset: { id: p.id } },
+      el('span', { class: 'gpic' }, PT.img.node(p.image, p.name, 'gimg'), tr ? el('span', { class: 'gbadge' }, tr) : null, cartBtn(p)),
+      el('button', { class: 'name-btn', type: 'button' }, el('span', { class: 'gname', text: p.name })),
       el('span', { class: 'gprice', text: money(s.latest.price) }));
+  }
+
+  // ---------- Carrito: botón del encabezado y estado de los botones de cada producto ----------
+  let cartTop = null, cartBadge = null, unsubCart = null;
+  function paintTop() {
+    if (!cartTop) return;
+    const n = PT.cart.count();
+    cartBadge.textContent = String(n);
+    cartBadge.hidden = !n;
+    cartTop.setAttribute('aria-label', n ? 'Carrito, ' + PT.u.plural(n, 'producto', 'productos') : 'Carrito, vacío');
+  }
+  function onCartChange() {
+    if (!listBox || !listBox.isConnected) return;
+    listBox.querySelectorAll('.cartbtn').forEach((b) => paintCartBtn(b, PT.cart.has(b.dataset.cart), b.dataset.name));
+    paintTop();
+  }
+  function toggleCart(btn) {
+    const on = PT.cart.toggle(btn.dataset.cart);
+    if (on) ui.toast('Agregado al carrito', { action: 'Ver carrito', onAction: () => ui.cart.open(), ms: 2600 });
   }
 
   function backupBanner() {
@@ -128,8 +161,13 @@
       input.addEventListener('input', () => { clearBtn.hidden = !input.value; apply(); });
       clearBtn.addEventListener('click', () => { input.value = ''; clearBtn.hidden = true; query = ''; refreshList(); input.focus(); });
       countEl = el('span', { class: 'sub' });
+      cartBadge = el('span', { class: 'badge', 'aria-hidden': 'true', hidden: true });
+      cartTop = el('button', { class: 'icon-btn cart-top', type: 'button', onclick: () => ui.cart.open() }, icon('cart-shopping'), cartBadge);
+      paintTop();
+      if (unsubCart) unsubCart();
+      unsubCart = PT.cart.subscribe(onCartChange);
       top.append(
-        el('div', { class: 'top-row' }, el('h1', { text: 'Productos' }), countEl),
+        el('div', { class: 'top-row' }, el('h1', { text: 'Productos' }), el('div', { class: 'top-tools' }, countEl, cartTop)),
         el('label', { class: 'search' }, icon('magnifying-glass'), el('span', { class: 'sr', text: 'Buscar' }), input, clearBtn));
 
       bannerBox = el('div');
@@ -149,6 +187,8 @@
         mkView('list', 'list', 'Ver como lista'), mkView('grid', 'table-cells-large', 'Ver como cuadrícula'));
       chipsBox = el('div', { class: 'chips', role: 'group', 'aria-label': 'Ordenar por' }, mk('recent', 'Recientes'), mk('az', 'A–Z'), viewBox);
       listBox.addEventListener('click', (ev) => {
+        const c = ev.target.closest('.cartbtn');
+        if (c) { toggleCart(c); return; }
         const b = ev.target.closest('.prod, .gcard');
         if (b) ui.detail.open(b.dataset.id);
       });
@@ -156,13 +196,10 @@
       backupBanner();
       refreshList();
     },
-    refresh() { backupBanner(); refreshList(); }
+    refresh() { backupBanner(); refreshList(); paintTop(); }
   };
 
   // ---------- Detalle ----------
-  function mapsUrl(e) {
-    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e.addr + ', ' + e.store);
-  }
 
   function removeProduct(id, handle) {
     const p = byId(id);
@@ -176,7 +213,7 @@
 
   function open(id) {
     if (!byId(id)) return;
-    let photoKey = null, photoNode = null, revoke = null;
+    let photoKey = null, photoNode = null, revoke = null, unsubCartBtn = null;
     const handle = ui.openSheet({
       title: byId(id).name,
       foot: true,
@@ -185,9 +222,17 @@
         { icon: 'trash', label: 'Borrar producto', onClick: () => removeProduct(id, handle) }
       ],
       refresh: (h) => render(h),
-      onClose: () => { if (revoke) revoke(); },
+      onClose: () => { if (revoke) revoke(); if (unsubCartBtn) unsubCartBtn(); },
       build: (h) => {
-        h.foot.append(el('button', { class: 'btn grow', type: 'button', onclick: () => ui.form.openPrice(id) }, icon('plus'), 'Agregar precio'));
+        const cartB = el('button', { class: 'btn ghost grow', type: 'button', onclick: () => PT.cart.toggle(id) });
+        const paint = () => {
+          const on = PT.cart.has(id);
+          clear(cartB);
+          cartB.append(icon(on ? 'check' : 'cart-plus'), on ? 'En el carrito' : 'Al carrito');
+        };
+        paint();
+        unsubCartBtn = PT.cart.subscribe(paint);
+        h.foot.append(cartB, el('button', { class: 'btn grow', type: 'button', onclick: () => ui.form.openPrice(id) }, icon('plus'), 'Agregar precio'));
         render(h);
       }
     });
@@ -274,11 +319,14 @@
       });
       body.append(el('section', { class: 'sec' }, el('h3', { text: 'Registros' }), el('p', { class: 'cap', text: 'Toca uno para corregirlo.' }), recs));
 
-      // Ubicación
-      if (last.addr) {
+      // Ubicación (la sucursal donde se vio el último precio)
+      const loc = PT.stores.where(last);
+      if (loc) {
         body.append(el('section', { class: 'sec' }, el('h3', { text: 'Ubicación' }),
-          el('div', { class: 'card maprow', style: { marginTop: '8px' } }, icon('location-dot'), el('span', { text: last.addr }),
-            el('a', { href: mapsUrl(last), target: '_blank', rel: 'noopener', text: 'Abrir en Maps' }))));
+          el('div', { class: 'card maprow', style: { marginTop: '8px' } }, icon('location-dot'),
+            el('div', { class: 'loc' }, el('b', { text: last.store + ' · ' + loc.label }),
+              loc.addr ? el('div', { class: 'fine', text: loc.addr }) : null),
+            el('a', { href: loc.url, target: '_blank', rel: 'noopener', text: 'Abrir en Maps' }))));
       }
     }
   }

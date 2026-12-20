@@ -39,6 +39,16 @@
     return Object.assign(rest, { id: String(id || p.id || uid()), name, image: p.image, entries, createdAt: createdAt || first, updatedAt: updatedAt || new Date().toISOString() });
   }
 
+  // Sucursales que vienen en una copia (se limpian igual que todo lo demás)
+  function cleanBranches(list) {
+    if (!Array.isArray(list)) return [];
+    const str = (v) => String(v == null ? '' : v).trim();
+    return list.filter((b) => b && typeof b === 'object' && str(b.name)).map((b) => ({
+      id: str(b.id) || uid(), name: str(b.name), addr: str(b.addr),
+      maps: PT.stores ? PT.stores.safeUrl(b.maps) : '', note: str(b.note)
+    }));
+  }
+
   function legacyImage(v) {
     if (!v || typeof v !== 'string') return null;
     if (/^data:image/i.test(v)) return { t: 'dataurl', data: v };
@@ -73,7 +83,7 @@
       const photos = obj.photos && typeof obj.photos === 'object' ? obj.photos : {};
       const products = obj.products.map((p) => cleanProduct(p, p && p.id)).filter(Boolean);
       const stores = (Array.isArray(obj.stores) ? obj.stores : [])
-        .filter((s) => s && s.name).map((s) => ({ key: skey(s.name), name: String(s.name).trim(), logo: s.logo || null }));
+        .filter((s) => s && s.name).map((s) => ({ key: skey(s.name), name: String(s.name).trim(), logo: s.logo || null, branches: cleanBranches(s.branches) }));
       out = { products, stores, photos };
     } else if (obj.prices && typeof obj.prices === 'object') {
       out = fromLegacy(obj.prices, obj.logos);
@@ -123,12 +133,43 @@
       } catch (e) { return null; }
     };
 
+    // Tiendas: logos y sucursales (primero, para que los precios puedan apuntar a sus sucursales)
+    const branchMap = new Map();          // 'tienda|id de la copia' -> id que quedó aquí
+    for (const st of parsed.stores) {
+      const key = skey(st.name);
+      let cur = state.stores.get(key);
+      const logo = !cur || !cur.logo ? await toRef(st.logo, PT.img.LOGO) : null;
+      if (!cur) { cur = { key, name: st.name, logo, branches: [] }; storeQueue.set(key, cur); state.stores.set(key, cur); }
+      else if (!cur.logo && logo) { cur.logo = logo; storeQueue.set(key, cur); }
+      if (!Array.isArray(cur.branches)) cur.branches = [];
+      (st.branches || []).forEach((b) => {
+        const same = cur.branches.find((x) => x.id === b.id) || cur.branches.find((x) => norm(x.name) === norm(b.name));
+        if (same) {
+          branchMap.set(key + '|' + b.id, same.id);
+          // Lo que ya tienes aquí no se pisa; solo se completan los datos que te faltaban
+          let more = false;
+          ['addr', 'maps', 'note'].forEach((f) => { if (!same[f] && b[f]) { same[f] = b[f]; more = true; } });
+          if (more) storeQueue.set(key, cur);
+          return;
+        }
+        cur.branches.push(Object.assign({}, b));
+        branchMap.set(key + '|' + b.id, b.id);
+        storeQueue.set(key, cur);
+      });
+    }
+
     const changed = new Set();
     const sum = { added: 0, merged: 0, entries: 0 };
     let n = 0;
     for (const inc of parsed.products) {
       progress(++n, parsed.products.length);
-      inc.entries.forEach((e) => { e.store = canon(e.store); });
+      inc.entries.forEach((e) => {
+        e.store = canon(e.store);
+        if (e.branch) {                                  // la sucursal se traduce a la que existe aquí (si no hay, se vuelve a buscar por su texto)
+          const m = branchMap.get(skey(e.store) + '|' + e.branch);
+          if (m) e.branch = m; else delete e.branch;
+        }
+      });
       let cur = state.products.find((p) => p.id === inc.id) || state.products.find((p) => norm(p.name) === norm(inc.name));
       // La foto solo se procesa si hace falta (producto nuevo, o uno que no tenía foto)
       const image = !cur || !cur.image ? await toRef(inc.image, PT.img.PHOTO) : null;
@@ -147,20 +188,12 @@
       }
     }
 
-    // Logos de tiendas
-    for (const s of parsed.stores) {
-      const key = skey(s.name);
-      const cur = state.stores.get(key);
-      const logo = !cur || !cur.logo ? await toRef(s.logo, PT.img.LOGO) : null;
-      if (!cur) { storeQueue.set(key, { key, name: s.name, logo }); state.stores.set(key, storeQueue.get(key)); }
-      else if (!cur.logo && logo) { cur.logo = logo; storeQueue.set(key, cur); }
-    }
-
     const now = new Date().toISOString();
     changed.forEach((p) => { p.updatedAt = now; });
     await PT.db.saveProducts([...changed]);
     if (storeQueue.size) await PT.db.saveStores([...storeQueue.values()]);
     if (o.replace) PT.db.gcPhotos().catch(() => {});
+    await PT.stores.ensure();                            // ubicaciones escritas a mano -> sucursales
     return sum;
   }
 

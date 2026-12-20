@@ -22,6 +22,7 @@
     try { theme = localStorage.getItem('priceTheme') || 'indigo'; } catch (e) { /* nada */ }
     PT.ui.applyTheme(theme);
     try { await PT.db.init(); } catch (ex) { return fatal(ex); }
+    try { await PT.stores.ensure(); } catch (ex) { console.error('No pude ordenar las sucursales:', ex); }
 
     PT.ui.mount(root);
     PT.ui.go('products');

@@ -51,8 +51,9 @@
       f.qty.value = base ? String(base.qty) : '1';
       f.unit = el('select', { id: id('u') }, Object.keys(UNITS).map((k) => el('option', { value: k, text: UNITS[k].name })));
       f.unit.value = base ? safeUnit(base.unit) : 'pza';
-      f.addr = el('input', { id: id('a'), type: 'text', autocomplete: 'off', placeholder: 'Calle o colonia', maxlength: 200 });
-      f.addr.value = base ? base.addr || '' : '';
+      f.addr = el('input', { id: id('a'), type: 'text', list: id('bl'), autocomplete: 'off', placeholder: 'Ej. Lincoln', maxlength: 200 });
+      const loc = base ? PT.stores.where(base) : null;
+      f.addr.value = loc ? loc.label : '';
       f.date = el('input', { id: id('d'), type: 'date', max: dayText(new Date()) });
       f.date.value = dayText(e ? new Date(e.date) : new Date());
     }
@@ -62,6 +63,32 @@
     state().stores.forEach((s) => names.set(s.key, s.name));
     calc.storeIndex().forEach((s) => names.set(s.key, s.name));
     [...names.values()].sort((a, b) => a.localeCompare(b, 'es')).forEach((n) => storeList.append(el('option', { value: n })));
+
+    // Sucursales de la tienda que se escribe: se sugieren y, al poner la tienda, se llena la sucursal sola
+    const branchList = el('datalist', { id: id('bl') });
+    let addrTouched = false;
+    function paintBranches() {
+      clear(branchList);
+      const name = f.store.value.trim();
+      const r = PT.stores.rec(name);
+      if (name && !r) return;                                     // tienda nueva: aún no hay nada que sugerir
+      const list = r ? PT.stores.branchesOf(r).map((b) => ({ b, store: r.name })) : PT.stores.allBranches();
+      list.forEach(({ b, store }) => branchList.append(el('option', { value: b.name, label: (r ? b.addr : store + (b.addr ? ' · ' + b.addr : '')) || null })));
+    }
+    function fillBranch(final) {
+      paintBranches();
+      if (addrTouched && f.addr.value.trim()) return;             // lo que escribiste tú no se pisa
+      const r = PT.stores.rec(f.store.value.trim());
+      const d = r ? PT.stores.defaultBranch(r.name) : null;
+      if (d) f.addr.value = d.name;
+      else if (final) f.addr.value = '';                          // la sucursal de la tienda anterior ya no aplica
+    }
+    if (hasPrice) {
+      f.addr.addEventListener('input', () => { addrTouched = true; });
+      f.store.addEventListener('input', () => fillBranch(false));
+      f.store.addEventListener('change', () => fillBranch(true));
+      paintBranches();
+    }
 
     const err = el('div', { class: 'err', role: 'alert', hidden: true });
     const showErr = (msg, field) => {
@@ -140,7 +167,7 @@
     }
     if (hasPrice) {
       form.append(
-        el('div', { class: 'pair' }, mkField('Tienda', f.store, null, id('s')), mkField('Sucursal (opcional)', f.addr, null, id('a'))), storeList,
+        el('div', { class: 'pair' }, mkField('Tienda', f.store, null, id('s')), mkField('Sucursal (opcional)', f.addr, null, id('a'))), storeList, branchList,
         el('div', { class: 'pair' }, mkField('Precio ($)', f.price, null, id('p')), mkField('Fecha', f.date, null, id('d'))),
         el('div', { class: 'pair' }, mkField('Cantidad o tamaño', f.qty, null, id('q')), mkField('Unidad', f.unit, null, id('u'))),
         calcBox);
@@ -201,6 +228,11 @@
 
       btn.disabled = true;
       try {
+        // Sucursal: si ya existe se enlaza; si es nueva se agrega a la tienda (después puedes completar su dirección en Tiendas)
+        if (entry) {
+          const br = await PT.stores.link(entry.store, entry.addr);
+          if (br) { entry.branch = br.id; entry.addr = br.name; }
+        }
         // Foto
         let image = p ? p.image || null : null;
         if (photo.removed) image = null;
@@ -229,6 +261,7 @@
           toast = 'Precio guardado';
         } else if (mode === 'entry') {
           Object.assign(e, entry);
+          if (!entry.branch) delete e.branch;
           await PT.db.saveProduct(p);
           toast = 'Registro corregido';
         } else {

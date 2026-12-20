@@ -96,6 +96,8 @@
     return handle;
   };
   ui.sheetsOpen = () => stack.length;
+  // En web, si recargas con una hoja abierta queda un "rastro" en el historial; se limpia para que la siguiente hoja cierre a la primera
+  if (!native()) { try { if (history.state && history.state.pt) history.replaceState(null, ''); } catch (e) { /* nada */ } }
 
   // El usuario retrocede con el navegador (web)
   global.addEventListener('popstate', (ev) => {

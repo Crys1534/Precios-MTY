@@ -1,4 +1,4 @@
-/* ui-more.js - pantallas de Tiendas y Ajustes, y copias de seguridad (guardar / restaurar) */
+/* ui-more.js - pantalla de Ajustes y copias de seguridad (guardar / restaurar). Tiendas está en ui-stores.js */
 (function (global) {
   'use strict';
   const PT = (global.PT = global.PT || {});
@@ -64,77 +64,6 @@
         el('div', { class: 'choice' }, merge, el('p', { class: 'fine', text: 'Suma lo nuevo y no repite lo que ya está.' }),
           repl, el('p', { class: 'fine', text: 'Borra lo que tienes ahora y deja solo lo de la copia.' })), err, prog)
     });
-  };
-
-  // ---------- Tiendas ----------
-  function openStore(key) {
-    const logoInput = el('input', { type: 'file', accept: 'image/*', hidden: true });
-    logoInput.addEventListener('change', async () => {
-      const file = logoInput.files && logoInput.files[0];
-      logoInput.value = '';
-      if (!file) return;
-      try { setLogo(await PT.img.store(file, PT.img.LOGO)); }
-      catch (ex) { ui.toast('No pude leer esa imagen. Prueba con otra.'); }
-    });
-    async function setLogo(ref) {
-      const idx = calc.storeIndex().get(key);
-      const rec = state().stores.get(key) || { key, name: idx ? idx.name : key, logo: null };
-      rec.logo = ref;
-      await PT.db.saveStore(rec);
-      ui.changed();
-    }
-    function render(h) {
-      const idx = calc.storeIndex().get(key);
-      if (!idx) { h.close(); return; }
-      h.setTitle(idx.name);
-      clear(h.body);
-      let cheapest = 0;
-      state().products.forEach((p) => { if (calc.summarize(p).rows.some((r) => r.cheapest && r.key === key)) cheapest++; });
-      const fileName = el('input', { type: 'text', placeholder: 'soriana.png', autocomplete: 'off', autocapitalize: 'none', id: 'logoFile' });
-      fileName.value = idx.logo && idx.logo.t === 'file' ? idx.logo.name : '';
-      h.body.append(
-        el('div', { style: { display: 'grid', justifyItems: 'center', gap: '14px', marginBottom: '20px' } },
-          PT.img.node(idx.logo, idx.name, 'rd lg'),
-          el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } },
-            el('button', { class: 'btn ghost', type: 'button', onclick: () => logoInput.click() }, icon('image'), idx.logo ? 'Cambiar logo' : 'Elegir logo'),
-            idx.logo ? el('button', { class: 'btn ghost', type: 'button', onclick: () => setLogo(null) }, 'Quitar logo') : null)),
-        logoInput,
-        el('div', { class: 'card' },
-          el('div', { class: 'stat' }, el('span', { text: 'Productos con precio aquí' }), el('b', { text: String(idx.products) })),
-          el('div', { class: 'stat' }, el('span', { text: 'Precios registrados' }), el('b', { text: String(idx.entries) })),
-          el('div', { class: 'stat' }, el('span', { text: 'Es la más barata en' }), el('b', { text: plural(cheapest, 'producto', 'productos') })),
-          el('div', { class: 'stat' }, el('span', { text: 'Último precio' }), el('b', { text: idx.last ? ago(new Date(idx.last).toISOString()) : '-' }))),
-        el('div', { class: 'sect', text: 'Usar un archivo del proyecto' }),
-        el('form', { class: 'field', onsubmit: (ev) => { ev.preventDefault(); const v = fileName.value.trim(); if (v) setLogo({ t: 'file', name: v }); } },
-          el('label', { for: 'logoFile', text: 'Nombre del archivo en la carpeta images/' }), fileName,
-          el('div', { class: 'hint', text: 'Para logos que agregues al proyecto, por ejemplo soriana.png.' }),
-          el('button', { class: 'btn ghost', type: 'submit', style: { marginTop: '10px' }, text: 'Usar este archivo' })));
-    }
-    ui.openSheet({ title: '', refresh: (h) => render(h), build: (h) => render(h) });
-  }
-
-  ui.views.stores = {
-    mount(top, view) {
-      const idx = calc.storeIndex();
-      const list = [...idx.values()].filter((s) => s.entries > 0);
-      top.append(el('div', { class: 'top-row' }, el('h1', { text: 'Tiendas' }), el('span', { class: 'sub', text: list.length ? plural(list.length, 'tienda', 'tiendas') : '' })));
-      const wrap = el('div', { class: 'wrap' });
-      if (!list.length) {
-        wrap.append(el('div', { class: 'empty' }, el('div', { class: 'big' }, icon('store')), el('h2', { text: 'Aún no hay tiendas' }),
-          el('p', { text: 'Aparecen aquí cuando guardas un precio. Después puedes ponerles su logo.' })));
-      } else {
-        list.sort((a, b) => b.last - a.last);
-        const ul = el('ul', { class: 'rows card' });
-        list.forEach((s) => ul.append(el('li', null, el('button', { class: 'row', type: 'button', dataset: { key: s.key } },
-          PT.img.node(s.logo, s.name, 'rd'),
-          el('div', { class: 'txt' }, el('b', { text: s.name }), el('span', { text: plural(s.products, 'producto', 'productos') + ' · ' + ago(new Date(s.last).toISOString()) })),
-          icon('chevron-right', 'go')))));
-        ul.addEventListener('click', (ev) => { const b = ev.target.closest('.row'); if (b) openStore(b.dataset.key); });
-        wrap.append(ul);
-      }
-      view.append(wrap);
-    },
-    refresh() { const v = ui.viewEl(); const t = document.querySelector('.top'); clear(t); clear(v); this.mount(t, v); }
   };
 
   // ---------- Ajustes ----------
